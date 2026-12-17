@@ -1,0 +1,11 @@
+import React, {useEffect,useState,useRef} from 'react';
+import {createRoot} from 'react-dom/client';
+import './style.css';
+async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+function App(){const [tasks,setTasks]=useState([]),[status,setStatus]=useState(null),[title,setTitle]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);const pending=useRef(null);
+async function refresh(){try{const [s,t]=await Promise.all([api('status'),api('tasks')]);setStatus(s);setTasks(t);}catch{setStatus(null);}}
+useEffect(()=>{refresh();const id=setInterval(refresh,2000);return()=>clearInterval(id)},[]);
+async function act(fn){setBusy(true);try{await fn();setError('');await refresh();}catch(e){setError('Операция не подтверждена. Повторите после восстановления: '+e.message);}finally{setBusy(false);}}
+function add(e){e.preventDefault();if(!title.trim())return;const text=title.trim();if(pending.current?.title!==text)pending.current={id:crypto.randomUUID(),title:text};act(async()=>{await api('tasks','POST',pending.current);pending.current=null;setTitle('');});}
+return <main><small>POSTGRESQL / PATRONI / HAPROXY</small><h1>FOKIN Task Manager</h1><section className={status?'online':'offline'}><b>{status?'Чтение доступно':'Нет ответа от API'}</b><p>{status?'Primary: '+status.server:'Ожидание восстановления соединения…'}</p></section><form onSubmit={add}><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Название задачи" maxLength={200} required/><button disabled={busy}>Добавить</button></form>{error&&<p role="alert">{error}</p>}<h2>Задачи</h2>{tasks.map(t=><article key={t.id}><label><input type="checkbox" checked={t.done} disabled={busy} onChange={e=>act(()=>api('tasks/'+t.id,'PATCH',{done:e.target.checked}))}/><span style={{textDecoration:t.done?'line-through':'none'}}>{t.title}</span></label><button disabled={busy} onClick={()=>act(()=>api('tasks/'+t.id,'DELETE'))}>Удалить</button></article>)}{!tasks.length&&<p>Пока нет задач.</p>}</main>}
+createRoot(document.getElementById('root')).render(<App/>);

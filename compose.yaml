@@ -1,0 +1,112 @@
+services:
+  etcd1:
+    image: quay.io/coreos/etcd:v3.5.17
+    command:
+    - --name=etcd1
+    - --data-dir=/etcd-data
+    - --listen-client-urls=http://0.0.0.0:2379
+    - --advertise-client-urls=http://etcd1:2379
+    - --listen-peer-urls=http://0.0.0.0:2380
+    - --initial-advertise-peer-urls=http://etcd1:2380
+    - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+    - --initial-cluster-state=new
+    - --initial-cluster-token=ha-tasks-etcd
+    volumes:
+    - etcd1:/etcd-data
+    entrypoint:
+    - /usr/local/bin/etcd
+  etcd2:
+    image: quay.io/coreos/etcd:v3.5.17
+    command:
+    - --name=etcd2
+    - --data-dir=/etcd-data
+    - --listen-client-urls=http://0.0.0.0:2379
+    - --advertise-client-urls=http://etcd2:2379
+    - --listen-peer-urls=http://0.0.0.0:2380
+    - --initial-advertise-peer-urls=http://etcd2:2380
+    - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+    - --initial-cluster-state=new
+    - --initial-cluster-token=ha-tasks-etcd
+    volumes:
+    - etcd2:/etcd-data
+    entrypoint:
+    - /usr/local/bin/etcd
+  etcd3:
+    image: quay.io/coreos/etcd:v3.5.17
+    command:
+    - --name=etcd3
+    - --data-dir=/etcd-data
+    - --listen-client-urls=http://0.0.0.0:2379
+    - --advertise-client-urls=http://etcd3:2379
+    - --listen-peer-urls=http://0.0.0.0:2380
+    - --initial-advertise-peer-urls=http://etcd3:2380
+    - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+    - --initial-cluster-state=new
+    - --initial-cluster-token=ha-tasks-etcd
+    volumes:
+    - etcd3:/etcd-data
+    entrypoint:
+    - /usr/local/bin/etcd
+  pg1:
+    build: ./db
+    environment:
+      PATRONI_NAME: pg1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg1:5432
+    depends_on:
+    - etcd1
+    - etcd2
+    - etcd3
+    volumes:
+    - pg1:/var/lib/postgresql/ha
+  pg2:
+    build: ./db
+    environment:
+      PATRONI_NAME: pg2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg2:5432
+    depends_on:
+    - etcd1
+    - etcd2
+    - etcd3
+    volumes:
+    - pg2:/var/lib/postgresql/ha
+  pg3:
+    build: ./db
+    environment:
+      PATRONI_NAME: pg3
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg3:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg3:5432
+    depends_on:
+    - etcd1
+    - etcd2
+    - etcd3
+    volumes:
+    - pg3:/var/lib/postgresql/ha
+  haproxy:
+    image: haproxy:3.0-alpine
+    volumes:
+    - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+    - pg1
+    - pg2
+    - pg3
+  bff:
+    build: ./bff
+    environment:
+      DATABASE_URL: postgresql://postgres:demo-admin-password@haproxy:5432/postgres
+    depends_on:
+    - haproxy
+  frontend:
+    build: ./frontend
+    ports:
+    - 127.0.0.1:8080:80
+    depends_on:
+    - bff
+volumes:
+  etcd1: {}
+  etcd2: {}
+  etcd3: {}
+  pg1: {}
+  pg2: {}
+  pg3: {}
