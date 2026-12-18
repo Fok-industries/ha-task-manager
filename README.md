@@ -66,19 +66,7 @@ docker compose cp pg2:/tmp/tasks.dump ./tasks.dump
 
 `docker compose down` — остановка с сохранением томов. `docker compose down -v` — полное удаление данных и состояния etcd (не выполнять, если данные нужны).
 
-## Публикация на GitHub
 
-Создайте пустой репозиторий ha-task-manager, затем в папке проекта:
-
-```sh
-git init
-git add .
-git commit -m "Add PostgreSQL HA demo"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/ha-task-manager.git
-git push -u origin main
-```
-Замените YOUR-USERNAME. Учебные пароли в конфигурации публичны, порт приложения привязан к localhost. Для production нужны секреты, TLS, отдельная непривилегированная роль приложения, миграции схемы, резервирование всех компонентов и разнесение по хостам.
 
 ## Автоматическая проверка на Windows
 В PowerShell из каталога compose.yaml при запущенном стенде (Python 3.9+ без дополнительных пакетов):
